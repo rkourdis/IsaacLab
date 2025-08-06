@@ -250,6 +250,10 @@ class ArticulationData:
     which are then set into the simulation.
     """
 
+    joint_position_refs: torch.Tensor | None = None
+    joint_velocity_refs: torch.Tensor | None = None
+    feedback_gains: torch.Tensor | None = None
+
     ##
     # Joint commands -- Explicit actuators.
     ##

@@ -903,6 +903,50 @@ class Articulation(AssetBase):
         # set targets
         self._data.joint_pos_target[env_ids, joint_ids] = target
 
+    def set_joint_position_refs(
+        self, pos_refs: torch.Tensor, joint_ids: Sequence[int] | slice | None = None, env_ids: Sequence[int] | None = None
+    ):
+        if env_ids is None:
+            env_ids = slice(None)
+        if joint_ids is None:
+            joint_ids = slice(None)
+
+        if env_ids != slice(None) and joint_ids != slice(None):
+            env_ids = env_ids[:, None]
+
+        self._data.joint_position_refs[env_ids, joint_ids] = pos_refs
+
+    def set_joint_velocity_refs(
+        self, vel_refs: torch.Tensor, joint_ids: Sequence[int] | slice | None = None, env_ids: Sequence[int] | None = None
+    ):
+        if env_ids is None:
+            env_ids = slice(None)
+        if joint_ids is None:
+            joint_ids = slice(None)
+
+        if env_ids != slice(None) and joint_ids != slice(None):
+            env_ids = env_ids[:, None]
+
+        self._data.joint_velocity_refs[env_ids, joint_ids] = vel_refs
+
+    def set_feedback_gains(
+        self, gains: torch.Tensor, joint_ids: Sequence[int] | slice | None = None, env_ids: Sequence[int] | None = None
+    ):
+        if env_ids is None:
+            env_ids = slice(None)
+        if joint_ids is None:
+            joint_ids = slice(None)
+
+        if env_ids != slice(None) and joint_ids != slice(None):
+            env_ids = env_ids[:, None]
+            
+        joint_ids = torch.tensor(joint_ids)
+        self._data.feedback_gains[
+            env_ids,
+            joint_ids[:, None],
+            torch.cat((joint_ids, self.num_joints + joint_ids))
+        ] = gains
+    
     def set_joint_velocity_target(
         self, target: torch.Tensor, joint_ids: Sequence[int] | slice | None = None, env_ids: Sequence[int] | None = None
     ):
@@ -1243,7 +1287,11 @@ class Articulation(AssetBase):
         self._data.joint_pos_target = torch.zeros(self.num_instances, self.num_joints, device=self.device)
         self._data.joint_vel_target = torch.zeros_like(self._data.joint_pos_target)
         self._data.joint_effort_target = torch.zeros_like(self._data.joint_pos_target)
-        # -- joint commands (sent to the simulation after actuator processing)
+        self._data.joint_position_refs = torch.zeros_like(self._data.joint_pos_target)  # initialized for all joints in articulation
+        self._data.joint_velocity_refs = torch.zeros_like(self._data.joint_pos_target)
+        self._data.feedback_gains = torch.zeros(self.num_instances, self.num_joints, 2*self.num_joints, device=self.device)
+
+        # -- joint commands (sent to the simulation after actuator processing) - FOR IMPLICIT ACTUATORS
         self._joint_pos_target_sim = torch.zeros_like(self._data.joint_pos_target)
         self._joint_vel_target_sim = torch.zeros_like(self._data.joint_pos_target)
         self._joint_effort_target_sim = torch.zeros_like(self._data.joint_pos_target)
@@ -1444,6 +1492,14 @@ class Articulation(AssetBase):
                 joint_velocities=self._data.joint_vel_target[:, actuator.joint_indices],
                 joint_efforts=self._data.joint_effort_target[:, actuator.joint_indices],
                 joint_indices=actuator.joint_indices,
+                joint_position_refs=self._data.joint_position_refs[:, actuator.joint_indices],
+                joint_velocity_refs=self._data.joint_velocity_refs[:, actuator.joint_indices],
+
+                feedback_gains=self._data.feedback_gains[
+                    :,
+                    actuator.joint_indices[:, None],
+                    torch.cat((actuator.joint_indices, self.num_joints + actuator.joint_indices))
+                ]  
             )
             # compute joint command from the actuator model
             control_action = actuator.compute(

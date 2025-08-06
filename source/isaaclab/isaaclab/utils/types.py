@@ -19,6 +19,9 @@ class ArticulationActions:
     This class is used to store the actions of the joints of an articulation.
     It is used to store the joint positions, velocities, efforts, and indices.
 
+    If a linear feedback controller is used, this contain joint_efforts (feedforward)
+    as well as joint pos / vel refs and gains.
+
     If the actions are not provided, the values are set to None.
     """
 
@@ -37,3 +40,7 @@ class ArticulationActions:
     If the joint indices are a slice, this indicates that the indices are continuous and correspond
     to all the joints of the articulation. We use a slice to make the indexing more efficient.
     """
+
+    joint_position_refs: torch.Tensor | None = None
+    joint_velocity_refs: torch.Tensor | None = None
+    feedback_gains: torch.Tensor | None = None
